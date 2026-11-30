@@ -133,7 +133,13 @@ print(json.dumps({
   # 默认走本机端口；从 manager 容器里调用时 sd-server 在 compose 网络里，要换服务名
   local WAIT_BASE="${WAIT_BASE:-http://127.0.0.1:$PORT}"
   echo -n "等待模型加载"
-  for _ in $(seq 1 100); do
+  # CUDA 初始化在 WSL 上偶尔要 3 分钟，给足 15 分钟；超过 60s 提示一次
+  for i in $(seq 1 300); do
+    if (( i == 21 )); then
+      echo
+      echo "  （CUDA 初始化较慢，可能还要 1~3 分钟，别急）"
+      echo -n "  继续等待"
+    fi
     if curl -fsS --max-time 3 "$WAIT_BASE/v1/models" >/dev/null 2>&1; then
       echo " 就绪"
       echo

@@ -177,7 +177,7 @@ def run_switch(target: str) -> None:
         proc = subprocess.run(
             [SCRIPT, target],
             cwd=PROJECT, env=env, text=True,
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=420,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1200,
         )
         if proc.returncode != 0:
             raise RuntimeError(proc.stdout.strip()[-1500:] or f"exit {proc.returncode}")
