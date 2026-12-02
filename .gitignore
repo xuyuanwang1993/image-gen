@@ -40,3 +40,6 @@ android/.robolectric-home/
 
 # 证书（构建时打包，私钥不入库）
 android/app/src/main/assets/ssl/
+
+# 宿主机 Linux 构建目录
+.build-linux/

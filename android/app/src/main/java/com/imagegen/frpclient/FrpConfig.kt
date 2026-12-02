@@ -68,7 +68,7 @@ data class FrpClientConfig(
         val sslJson = JSONObject()
             .put("certificate_path", "")
             .put("private_key_path", "")
-            .put("ca_certificate_path", ssl.caName)
+            .put("ca_certificate_path", "ssl/" + ssl.caName.removePrefix("ssl/"))
             .put("disable_ssl", effectiveDisableSsl(filesDir))
 
         return JSONObject()

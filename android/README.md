@@ -82,6 +82,8 @@ App 只做 **accessor**（不提供 provider 服务），界面按 `client.json`
 - 首次启动释放到 `filesDir/ssl/`，不覆盖你后来导入的文件；
 - 界面上「TLS 证书」只有一行「CA 根证书」，可以重新导入替换；
 - `client.json` 里 `certificate_path` / `private_key_path` 写空字符串，客户端会跳过；
+- `ca_certificate_path` 必须带 `ssl/` 前缀（客户端工作目录是 `filesDir`，文件在 `filesDir/ssl/`）——
+  旧配置只写文件名时，启动前会自动补全；
 - CA 缺失时自动回退 `disable_ssl: true` 并提示。
 
 > 私钥/客户端证书不再需要，也不打进 APK。如果将来服务端打开 `verify_client`，

@@ -98,7 +98,7 @@ class ProxyService : Service() {
 
         ConfigStore.ensureBundledCerts(this)
         val cfg = ConfigStore.file(this)
-        val cfgText = ConfigStore.read(this)
+        val cfgText = normalizeCertPath(ConfigStore.read(this))
         ConfigStore.validate(cfgText).onFailure {
             appendLog("[app] 配置无效：${it.message}")
             running.value = false
@@ -130,6 +130,21 @@ class ProxyService : Service() {
             running.value = false
         }
     }
+
+    /**
+     * 兼容旧配置：ca 只写了文件名（如 ca_root.crt），但文件在 filesDir/ssl/ 下，
+     * 而客户端工作目录是 filesDir —— 不补前缀会导致 TLS 初始化失败、立刻断线。
+     */
+    private fun normalizeCertPath(text: String): String = runCatching {
+        val json = org.json.JSONObject(text)
+        val ssl = json.optJSONObject("ssl") ?: return@runCatching text
+        val ca = ssl.optString("ca_certificate_path", "")
+        if (ca.isBlank() || ca.contains('/')) return@runCatching text
+        val inSsl = java.io.File(ConfigStore.sslDir(this), ca)
+        if (!inSsl.isFile) return@runCatching text
+        ssl.put("ca_certificate_path", "ssl/$ca")
+        json.toString(2)
+    }.getOrDefault(text)
 
     private fun stopClient() {
         process?.let { p ->

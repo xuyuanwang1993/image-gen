@@ -21,7 +21,7 @@ class FrpConfigTest {
         val ssl = json.getJSONObject("ssl")
         assertEquals("", ssl.getString("certificate_path"))
         assertEquals("", ssl.getString("private_key_path"))
-        assertEquals("ca_root.crt", ssl.getString("ca_certificate_path"))
+        assertEquals("ssl/ca_root.crt", ssl.getString("ca_certificate_path"))
 
         val group = json.getJSONArray("groups").getJSONObject(0)
         assertEquals(0, group.getJSONArray("services").length())
