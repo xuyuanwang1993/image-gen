@@ -59,10 +59,18 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 
 ## 使用
 
-1. 首次打开会填入示例配置（`public_server_host` / `traffic_secret` / `register_key` 都是占位符，**必须改**）；
-2. 编辑 JSON → **保存**（会校验必填项）；
-3. **启动代理**：前台服务拉起原生客户端，日志实时显示；
-4. 「本机监听入口」列出 `listeners`，浏览器访问 `http://127.0.0.1:<port>` 即可。
+App 只做 **accessor**（不提供 provider 服务），界面按 `client.json` 结构组织：
+
+1. **服务器**：地址、TCP 端口（默认 15000）、UDP 端口 + 「启用 P2P」开关（默认开，15000）、流量密钥；
+2. **组密钥**：单个 `register_key`，需在服务端 `allowed_register_keys` 里；
+3. **访问规则**：每条 = 服务名 + 监听地址（仅本机/局域网/自定义）+ 端口（可点「自动」找空闲端口）+ TCP/UDP + 尝试 P2P；
+4. **高级设置**：NAT 类型（默认锥形 2）、`local_ip`（未使用，可留空）、IO 线程数（默认 4）、
+   空闲超时（默认 600 秒，0=禁用）、日志级别（默认 info）；
+5. **TLS**：默认想启用；三份证书用系统文件选择器导入，**任意一份缺失就自动回退明文**并在状态栏提示；
+6. **保存** 会生成 `client.json`（`services` 恒为 `[]`），**预览 JSON** 可先看要写入的内容，
+   **导出日志** 会把 `filesDir/logs/` 和界面日志一起导出。
+
+代理启动后，用手机浏览器访问 `http://127.0.0.1:<listen_port>` 即可。
 
 ### 证书（启用 SSL 时）
 
@@ -90,10 +98,24 @@ App 不依赖 AppCompat/Material（纯平台控件），`onCreate` 全程包了 
 adb logcat -d -s FrpClient:E AndroidRuntime:E
 ```
 
+## 测试
+
+布局和启动流程用 Robolectric 在 JVM 上验证（不需要真机）：
+
+```bash
+cd android
+./gradlew testDebugUnitTest          # 或下面带工具链环境的命令
+```
+
+本仓库用 `.android-toolchain` 的工具链，等价的完整命令见 `scripts/build-apk.sh` 里的环境变量；
+`android-all` jar 走离线模式（`.robolectric-home/deps/`，已 gitignore）。
+
+另外 `scripts/check-layouts.py` 会在打包前检查所有控件是否声明了 `layout_width/layout_height`，
+防止运行时 `InflateException`。
+
 ## 已知限制
 
-- 只打包 `arm64-v8a`（需要 32 位机型就补 `armeabi-v7a` 的交叉编译）；
+- 只打包 `arm64-v8a`；
 - 前台服务需要通知权限（Android 13+ 会弹窗）；
 - 系统可能对后台网络做限制，长时间不用时注意电池优化白名单；
-- `client.json` 的完整字段（groups / services / listeners）都支持，但界面上是原始 JSON 编辑，
-  没有做可视化表单。
+- 界面是固定表单，不提供原始 JSON 编辑（但可以「预览 JSON」核对）。

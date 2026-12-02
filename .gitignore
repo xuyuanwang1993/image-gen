@@ -34,3 +34,6 @@ android/local.properties
 
 # debug 签名（本机生成）
 android/debug.keystore
+
+# Robolectric 测试缓存
+android/.robolectric-home/

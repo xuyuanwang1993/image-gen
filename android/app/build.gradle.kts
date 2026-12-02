@@ -60,8 +60,27 @@ android {
     lint {
         abortOnError = false
     }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+
+// Robolectric 会把下载锁和 android-all 放到 user.home，沙箱里那里只读
+tasks.withType<Test>().configureEach {
+    val home = rootProject.file(".robolectric-home")
+    home.mkdirs()
+    systemProperty("user.home", home.absolutePath)
+    // 走离线模式：android-all 用镜像预下载到 deps/，避免测试时联网
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", File(home, "deps").apply { mkdirs() }.absolutePath)
+}
 }
 
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.12.2")
 }

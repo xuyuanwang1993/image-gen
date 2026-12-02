@@ -1,4 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">内网代理</string>
+
+    <string-array name="nat_type_entries">
+        <item>禁用 P2P（0）</item>
+        <item>对称型 NAT（1）</item>
+        <item>锥形 NAT（2）</item>
+    </string-array>
+
+    <string-array name="log_level_entries">
+        <item>跟踪 trace（0）</item>
+        <item>调试 debug（1）</item>
+        <item>信息 info（2）</item>
+        <item>警告 warn（3）</item>
+        <item>错误 err（4）</item>
+        <item>严重 critical（5）</item>
+        <item>关闭 off（6）</item>
+    </string-array>
+
+    <string-array name="listen_host_entries">
+        <item>仅本机（127.0.0.1）</item>
+        <item>局域网（0.0.0.0）</item>
+        <item>自定义…</item>
+    </string-array>
+
+    <string-array name="service_type_entries">
+        <item>TCP</item>
+        <item>UDP</item>
+    </string-array>
 </resources>

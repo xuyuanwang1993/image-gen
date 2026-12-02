@@ -1,12 +1,16 @@
 {
-  "threads": 8,
-  "public_server_host": "your-server.example.com",
+  "threads": 4,
+  "public_server_host": "",
   "public_server_tcp_port": 15000,
   "public_server_udp_port": 15000,
-  "traffic_secret": "change-me",
+  "traffic_secret": "",
   "nat_type": 2,
-  "local_ip": "127.0.0.1",
-  "data_channel_idle_timeout_seconds": 120,
+  "local_ip": "",
+  "data_channel_idle_timeout_seconds": 600,
+  "log_output_path": "logs",
+  "log_program_name": "frp_proxy_client",
+  "log_level": 2,
+  "enable_console_output": true,
   "ssl": {
     "certificate_path": "local.crt",
     "private_key_path": "local.key",
@@ -15,17 +19,9 @@
   },
   "groups": [
     {
-      "register_key": "change-me-key",
+      "register_key": "",
       "services": [],
-      "listeners": [
-        {
-          "service_name": "web",
-          "service_type": 0,
-          "listen_host": "127.0.0.1",
-          "listen_port": 18080,
-          "enable_p2p": true
-        }
-      ]
+      "listeners": []
     }
   ]
 }
