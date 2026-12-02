@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -352,6 +353,33 @@ class MainActivity : Activity() {
             binding.btnShowSecret.text = if (showing) "隐藏" else "显示"
         }
         binding.btnPickCa.setOnClickListener { pickFile() }
+        binding.btnTestConn.setOnClickListener { runConnectivityTest() }
+    }
+
+    /** DNS → TCP → TLS 三层探测，直接在手机上定位连不上的原因 */
+    private fun runConnectivityTest() {
+        collectFromViews()
+        val host = model.host
+        val port = model.tcpPort.toIntOrNull() ?: 0
+        if (host.isBlank()) {
+            toast("先填服务器地址")
+            return
+        }
+        binding.btnTestConn.isEnabled = false
+        binding.btnTestConn.text = "测试中…"
+        scope.launch {
+            val ca = File(ConfigStore.sslDir(this@MainActivity), model.ssl.caName)
+            val result = withContext(Dispatchers.IO) {
+                ConnectionTester.test(host, port, ca.takeIf { model.ssl.enableTls })
+            }
+            binding.btnTestConn.isEnabled = true
+            binding.btnTestConn.text = "测试服务器连通性（DNS → TCP → TLS）"
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle(if (result.ok) "连接正常" else "连接失败")
+                .setMessage(result.detail)
+                .setPositiveButton("知道了", null)
+                .show()
+        }
     }
 
     private fun save(showToast: Boolean): Boolean {

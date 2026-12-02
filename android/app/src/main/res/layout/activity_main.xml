@@ -435,6 +435,13 @@
                 android:text="导出日志" />
         </LinearLayout>
 
+        <Button
+            android:id="@+id/btnTestConn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="测试服务器连通性（DNS → TCP → TLS）" />
+
         <!-- 日志 -->
         <LinearLayout
             android:layout_width="match_parent"
