@@ -42,8 +42,6 @@ import java.net.ServerSocket
 class MainActivity : Activity() {
 
     private companion object {
-        const val REQ_CERT = 2001
-        const val REQ_KEY = 2002
         const val REQ_CA = 2003
         const val REQ_EXPORT_LOG = 2004
         const val TAG = "FrpClient"
@@ -53,7 +51,7 @@ class MainActivity : Activity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var model = FrpClientConfig()
     private val rows = mutableListOf<RowHolder>()
-    private var pendingPick = 0 // 1=证书 2=私钥 3=CA
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         try {
@@ -244,8 +242,6 @@ class MainActivity : Activity() {
             val f = File(dir, name)
             return if (f.isFile) "$label：$name（${f.length() / 1024} KB）" else "$label：$name（缺失）"
         }
-        binding.tvCertState.text = stateOf(model.ssl.certName, "客户端证书")
-        binding.tvKeyState.text = stateOf(model.ssl.keyName, "私钥")
         binding.tvCaState.text = stateOf(model.ssl.caName, "CA 根证书")
 
         binding.tvTlsState.text = when {
@@ -255,13 +251,12 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun pickFile(requestCode: Int, target: Int) {
-        pendingPick = target
+    private fun pickFile() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
         }
-        startActivityForResult(intent, requestCode)
+        startActivityForResult(intent, REQ_CA)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -272,19 +267,15 @@ class MainActivity : Activity() {
                 data?.data?.let { uri -> writeLogExport(uri) }
                 return
             }
-            REQ_CERT, REQ_KEY, REQ_CA -> {
+            REQ_CA -> {
                 val uri = data?.data ?: return
-                importCert(uri)
+                importCa(uri)
             }
         }
     }
 
-    private fun importCert(uri: Uri) {
-        val displayName = queryDisplayName(uri) ?: when (pendingPick) {
-            1 -> "local.crt"
-            2 -> "local.key"
-            else -> "ca_root.crt"
-        }
+    private fun importCa(uri: Uri) {
+        val displayName = queryDisplayName(uri) ?: "ca_root.crt"
         val target = File(ConfigStore.sslDir(this), displayName)
         val copied = runCatching {
             contentResolver.openInputStream(uri)?.use { input ->
@@ -315,11 +306,7 @@ class MainActivity : Activity() {
     }
 
     private fun applyPicked(name: String) {
-        when (pendingPick) {
-            1 -> model.ssl.certName = name
-            2 -> model.ssl.keyName = name
-            3 -> model.ssl.caName = name
-        }
+        model.ssl.caName = name
         refreshTlsState()
         toast("已导入 $name")
     }
@@ -364,9 +351,7 @@ class MainActivity : Activity() {
             }
             binding.btnShowSecret.text = if (showing) "隐藏" else "显示"
         }
-        binding.btnPickCert.setOnClickListener { pickFile(REQ_CERT, 1) }
-        binding.btnPickKey.setOnClickListener { pickFile(REQ_KEY, 2) }
-        binding.btnPickCa.setOnClickListener { pickFile(REQ_CA, 3) }
+        binding.btnPickCa.setOnClickListener { pickFile() }
     }
 
     private fun save(showToast: Boolean): Boolean {

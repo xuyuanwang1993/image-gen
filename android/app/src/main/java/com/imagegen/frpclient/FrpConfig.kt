@@ -7,9 +7,7 @@ import java.io.File
 /** TLS 证书：只存文件名，实际文件在 filesDir/ssl/ 下 */
 data class SslConfig(
     var enableTls: Boolean = true,
-    var certName: String = "local.crt",
-    var keyName: String = "local.key",
-    var caName: String = "ca_root.crt",
+    var caName: String = "ca_root.crt", // 只需 CA：服务端默认不校验客户端证书
 )
 
 /** 一条访问规则 = 一个 accessor listener */
@@ -40,11 +38,10 @@ data class FrpClientConfig(
     val listeners: MutableList<ListenerRule> = mutableListOf(),
     val ssl: SslConfig = SslConfig(),
 ) {
-    /** 三份证书是否都在 filesDir/ssl/ 下 */
+    /** CA 证书是否已就位（客户端证书/私钥不填，空路径会被客户端跳过） */
     fun sslFilesReady(filesDir: File): Boolean {
         val dir = File(filesDir, "ssl")
-        return listOf(ssl.certName, ssl.keyName, ssl.caName)
-            .all { it.isNotBlank() && File(dir, it).isFile }
+        return ssl.caName.isNotBlank() && File(dir, ssl.caName).isFile
     }
 
     /** 实际生效的 disable_ssl：开了 TLS 但证书不全时回退 true */
@@ -69,8 +66,8 @@ data class FrpClientConfig(
             .put("listeners", listenersJson)
 
         val sslJson = JSONObject()
-            .put("certificate_path", ssl.certName)
-            .put("private_key_path", ssl.keyName)
+            .put("certificate_path", "")
+            .put("private_key_path", "")
             .put("ca_certificate_path", ssl.caName)
             .put("disable_ssl", effectiveDisableSsl(filesDir))
 
@@ -143,8 +140,6 @@ data class FrpClientConfig(
                 cfg.logLevel = json.optInt("log_level", 2)
 
                 json.optJSONObject("ssl")?.let { s ->
-                    cfg.ssl.certName = s.optString("certificate_path", cfg.ssl.certName)
-                    cfg.ssl.keyName = s.optString("private_key_path", cfg.ssl.keyName)
                     cfg.ssl.caName = s.optString("ca_certificate_path", cfg.ssl.caName)
                     cfg.ssl.enableTls = !s.optBoolean("disable_ssl", true)
                 }

@@ -27,7 +27,7 @@ class MainActivityTest {
 
         // 内置证书应被释放到 filesDir/ssl
         val sslDir = java.io.File(activity.filesDir, "ssl")
-        for (name in listOf("local.crt", "local.key", "ca_root.crt")) {
+        for (name in listOf("ca_root.crt")) {
             val f = java.io.File(sslDir, name)
             assertTrue("证书未释放：$name", f.isFile && f.length() > 0)
         }

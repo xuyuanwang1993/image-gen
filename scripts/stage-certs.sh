@@ -4,7 +4,7 @@
 #   ./scripts/stage-certs.sh
 #   FRP_CERT_DIR=/path/to/certs ./scripts/stage-certs.sh
 #
-# 默认从 ~/frp-deploy/tmp 取 local.crt / local.key / ca_root.crt。
+# 默认从 ~/frp-deploy/tmp 取 ca_root.crt（只需 CA：客户端不提供证书）。
 # 目标目录 android/app/src/main/assets/ssl/ 已 gitignore —— 私钥不进仓库。
 set -euo pipefail
 
@@ -20,7 +20,7 @@ fi
 
 mkdir -p "$DST"
 missing=0
-for f in local.crt local.key ca_root.crt; do
+for f in ca_root.crt; do
   if [[ -f "$SRC/$f" ]]; then
     cp -f "$SRC/$f" "$DST/$f"
     chmod 644 "$DST/$f"

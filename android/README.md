@@ -72,18 +72,20 @@ App 只做 **accessor**（不提供 provider 服务），界面按 `client.json`
 
 代理启动后，用手机浏览器访问 `http://127.0.0.1:<listen_port>` 即可。
 
-### TLS 证书（已默认打包）
+### TLS 证书（只需 CA，已默认打包）
 
-构建时 `scripts/stage-certs.sh` 会把 `~/frp-deploy/tmp` 里的三份证书复制到
-`android/app/src/main/assets/ssl/`（可用 `FRP_CERT_DIR` 指定目录），随 APK 一起打包。
-首次启动时释放到 App 私有目录 `filesDir/ssl/`，**不会覆盖**你后来导入的文件。
+客户端**只校验证书链**，不向服务端出示客户端证书（服务端 `verify_client` 默认 false），
+所以只需要 CA 根证书：
 
-- `local.crt` / `local.key` / `ca_root.crt` 齐全 → `disable_ssl: false`，走 TLS；
-- 任意一份缺失 → 自动按 `disable_ssl: true` 启动，状态栏提示「证书不完整，已回退明文」；
-- 三份证书都在界面上可以重新导入替换。
+- 构建时 `scripts/stage-certs.sh` 把 `~/frp-deploy/tmp/ca_root.crt` 复制到
+  `android/app/src/main/assets/ssl/`（`FRP_CERT_DIR` 可改源目录），随 APK 打包；
+- 首次启动释放到 `filesDir/ssl/`，不覆盖你后来导入的文件；
+- 界面上「TLS 证书」只有一行「CA 根证书」，可以重新导入替换；
+- `client.json` 里 `certificate_path` / `private_key_path` 写空字符串，客户端会跳过；
+- CA 缺失时自动回退 `disable_ssl: true` 并提示。
 
-> 私钥 `local.key` **不提交进 git**（`assets/ssl/` 已 gitignore），只在构建时从本地目录打包。
-> 如果仓库是公开的，请务必保持这样，别把私钥提交上去。
+> 私钥/客户端证书不再需要，也不打进 APK。如果将来服务端打开 `verify_client`，
+> 才需要补客户端证书与私钥。
 
 ### host 填 IP 能用吗？
 
