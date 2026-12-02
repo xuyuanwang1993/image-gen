@@ -533,9 +533,10 @@ make down / make up
 
 ## 9.5 生图走 WebSocket 长连接（经 FRP 时更稳）
 
-浏览器 → nginx `/ws` → **ws-gateway**（Node + ws）→ 容器内 HTTP 调 sd.cpp。
-一次生成只占一条已经建立的 socket：请求、进度、结果都走它，不再每秒发 `/progress` 短请求。
-短连接抖动时（典型是手机经 FRP 访问）长连接明显更稳定。
+浏览器 → nginx `/ws` → **ws-gateway**（Node + ws）→ 容器内 HTTP 调后端。
+页面加载后的**所有接口调用**都走这条 socket：`/model.json`、`/presets.json`、`/manager/*`、
+`/segment/*`、生成与进度；只有首屏 HTML/JS/CSS 仍是一次性 HTTP（WebSocket 没法传页面）。
+前端 `apiFetch()` 在未建连时最多等 1.2 秒，失败自动回退普通 `fetch`，网关挂了页面也不会白屏。
 
 - 服务：`docker/ws-gateway/`，compose 里是 `ws-gateway`，只走内网，不单独暴露端口；
 - nginx：`location = /ws`，带 `Upgrade`/`Connection` 头和 1 小时读超时；

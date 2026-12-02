@@ -427,7 +427,7 @@ let PROMPT_PRESETS = null;
 
 async function loadPromptPresets() {
   try {
-    const r = await fetch('/presets.json', {cache: 'no-cache'});
+    const r = await apiFetch('/presets.json', {cache: 'no-cache'});
     if (r.ok) PROMPT_PRESETS = await r.json();
   } catch (e) { /* 拿不到就不显示 chip，不影响出图 */ }
   renderChips(MODEL.style || 'real');
@@ -475,7 +475,7 @@ function renderCurlExample() {
 
 async function loadModel() {
   try {
-    const r = await fetch('/model.json', {cache:'no-store'});
+    const r = await apiFetch('/model.json', {cache:'no-store'});
     if (r.ok) MODEL = Object.assign(MODEL, await r.json());
   } catch (e) { /* 首次部署可能还没有 model.json，用默认值 */ }
 
@@ -502,41 +502,12 @@ async function loadModel() {
   renderCurlExample();
   refreshSwitch();
 }
-loadModel();
-loadPromptPresets();
-restoreResults();      // 把上次生成的结果从 IndexedDB 捞回来（刷新/重开浏览器都还在）
-
-let polling = null, pollingActive = false;
-function startPolling(t0) {
-  clearInterval(polling);
-  pollingActive = true;
-  bar.style.display = 'block';
-  polling = setInterval(async () => {
-    if (!pollingActive) return;
-    try {
-      const r = await fetch('/api/sdapi/v1/progress?skip_current_image=true');
-      const p = await r.json();
-      // 请求在途时可能已经出图并停了轮询，这里再确认一次，别把「完成」状态盖回「生成中」
-      if (!pollingActive) return;
-      const pct = Math.max(0, Math.min(1, p.progress || 0)) * 100;
-      barFill.style.width = pct.toFixed(0) + '%';
-      status.className = 'status';
-      status.textContent = `生成中… ${pct.toFixed(0)}%（已用 ${((Date.now()-t0)/1000).toFixed(1)}s）`;
-    } catch (e) { /* 服务忙时忽略 */ }
-  }, 700);
-}
-
-function stopPolling() {
-  pollingActive = false;
-  clearInterval(polling); polling = null;
-  bar.style.display = 'none'; barFill.style.width = '0';
-}
-
 /* ===== WebSocket 长连接 =====
- * 走 FRP 时短连接（生成 + 每秒轮询进度）容易被中断，这里把请求、进度、结果都放在一条
- * 长连接上；网关内部再用 HTTP 调 sd.cpp。WS 不可用时自动回退到原来的 HTTP 路径。 */
-let WS = null, WS_READY = false, WS_SEQ = 0, WS_RETRY = 0;
-const WS_PENDING = new Map();   // id -> {resolve, reject, onProgress}
+ * 页面加载后的所有接口调用（模型信息、预设、分割、模型切换、生成、进度）都走这条 socket，
+ * 只有首屏 HTML/JS/CSS 还是一次性 HTTP。WS 不可用时 apiFetch 自动回退到 window.fetch。 */
+let WS = null, WS_READY = false, WS_SEQ = 0, WS_RETRY = 0, WS_HTTP_SEQ = 0;
+const WS_PENDING = new Map();   // 生成请求: id -> {resolve, reject, onProgress}
+const WS_HTTP = new Map();      // 普通接口: id -> {resolve, reject, timer}
 
 function wsConnect() {
   try {
@@ -549,23 +520,35 @@ function wsConnect() {
     WS_READY = false;
     for (const [, p] of WS_PENDING) p.reject(new Error('连接已断开'));
     WS_PENDING.clear();
+    for (const [, h] of WS_HTTP) { clearTimeout(h.timer); h.reject(new Error('连接已断开')); }
+    WS_HTTP.clear();
     const delay = Math.min(15000, 1000 * Math.pow(2, Math.min(WS_RETRY++, 4)));
-    setTimeout(wsConnect, delay);          // 断线自动重连（退避）
+    setTimeout(wsConnect, delay);
   };
   WS.onerror = () => {};
   WS.onmessage = (ev) => {
     let m;
     try { m = JSON.parse(ev.data); } catch (e) { return; }
+
+    if (m.type === 'http-result') {
+      const h = WS_HTTP.get(m.id);
+      if (!h) return;
+      WS_HTTP.delete(m.id);
+      clearTimeout(h.timer);
+      const headers = { 'Content-Type': m.contentType || 'text/plain; charset=utf-8' };
+      h.resolve(new Response(m.body, { status: m.status || 200, headers }));
+      return;
+    }
+
     const p = WS_PENDING.get(m.id);
     if (m.type === 'progress') { if (p) p.onProgress && p.onProgress(m); return; }
-    if (m.type === 'accepted') return;      // 只是确认收到，不能清 pending
+    if (m.type === 'accepted') return;
     if (!p) return;
     WS_PENDING.delete(m.id);
     if (m.type === 'result') p.resolve(m);
     else if (m.type === 'error') p.reject(new Error(m.message || '服务返回错误'));
   };
 }
-wsConnect();
 
 /** 通过 WS 发起一次生成；失败由调用方回退 HTTP */
 function wsGenerate(mode, payload, onProgress) {
@@ -582,6 +565,81 @@ function wsGenerate(mode, payload, onProgress) {
     });
     WS.send(JSON.stringify({ type: 'generate', id, mode, payload }));
   });
+}
+
+/** 通过 WS 执行一次「HTTP 等价请求」，返回真正的 Response，调用方无需改写法 */
+function wsHttp(path, opts = {}) {
+  return new Promise((resolve, reject) => {
+    if (!WS_READY || !WS || WS.readyState !== WebSocket.OPEN) return reject(new Error('ws not open'));
+    const id = 'h' + (++WS_HTTP_SEQ);
+    const timer = setTimeout(() => {
+      if (WS_HTTP.delete(id)) reject(new Error('接口超时'));
+    }, 10 * 60 * 1000);
+    WS_HTTP.set(id, { resolve, reject, timer });
+    WS.send(JSON.stringify({
+      type: 'http', id,
+      method: opts.method || 'GET',
+      path,
+      body: opts.body == null ? null : String(opts.body),
+      headers: opts.headers || {},
+    }));
+  });
+}
+
+/** 等 WS 建连（首屏调用时 socket 可能还在握手），最多等 ms 毫秒 */
+function waitWsReady(ms = 1200) {
+  return new Promise((resolve) => {
+    if (WS_READY) return resolve(true);
+    const deadline = Date.now() + ms;
+    const iv = setInterval(() => {
+      if (WS_READY || Date.now() > deadline) {
+        clearInterval(iv);
+        resolve(WS_READY);
+      }
+    }, 50);
+  });
+}
+
+/** WS 优先、失败回退普通 fetch */
+async function apiFetch(path, opts = {}) {
+  if (!WS_READY) await waitWsReady();
+  if (WS_READY && WS && WS.readyState === WebSocket.OPEN) {
+    try { return await wsHttp(path, opts); }
+    catch (e) { console.warn('[ws] 接口失败，回退 HTTP：', e.message); }
+  }
+  return window.fetch(path, opts);
+}
+
+wsConnect();
+
+loadModel();
+loadPromptPresets();
+restoreResults();      // 把上次生成的结果从 IndexedDB 捞回来（刷新/重开浏览器都还在）
+
+let polling = null, pollingActive = false;
+function startPolling(t0) {
+  clearInterval(polling);
+  pollingActive = true;
+  bar.style.display = 'block';
+  polling = setInterval(async () => {
+    if (!pollingActive) return;
+    try {
+      const r = await apiFetch('/api/sdapi/v1/progress?skip_current_image=true');
+      const p = await r.json();
+      // 请求在途时可能已经出图并停了轮询，这里再确认一次，别把「完成」状态盖回「生成中」
+      if (!pollingActive) return;
+      const pct = Math.max(0, Math.min(1, p.progress || 0)) * 100;
+      barFill.style.width = pct.toFixed(0) + '%';
+      status.className = 'status';
+      status.textContent = `生成中… ${pct.toFixed(0)}%（已用 ${((Date.now()-t0)/1000).toFixed(1)}s）`;
+    } catch (e) { /* 服务忙时忽略 */ }
+  }, 700);
+}
+
+function stopPolling() {
+  pollingActive = false;
+  clearInterval(polling); polling = null;
+  bar.style.display = 'none'; barFill.style.width = '0';
 }
 
 /* ===== 文生图 / 图生图 ===== */
@@ -992,7 +1050,7 @@ async function requestSegments() {
   if (SEG_CACHE.pending) return SEG_CACHE.pending;
 
   SEG_CACHE.pending = (async () => {
-    const res = await fetch('/segment/segment', {
+    const res = await apiFetch('/segment/segment', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({image: INIT.b64}),
@@ -1152,7 +1210,7 @@ go.onclick = async () => {
     }
     if (!data) {
       startPolling(t0);
-      const res = await fetch(img2img ? '/api/sdapi/v1/img2img' : '/api/sdapi/v1/txt2img', {
+      const res = await apiFetch(img2img ? '/api/sdapi/v1/img2img' : '/api/sdapi/v1/txt2img', {
         method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
       });
       data = await res.json();
@@ -1231,7 +1289,7 @@ function renderSwitch(state) {
 
 async function refreshSwitch() {
   try {
-    const r = await fetch('/manager/state', {cache: 'no-store'});
+    const r = await apiFetch('/manager/state', {cache: 'no-store'});
     if (!r.ok) throw new Error('http ' + r.status);
     renderSwitch(await r.json());
   } catch (e) {
@@ -1247,7 +1305,7 @@ async function doSwitch(target) {
   status.className = 'status';
   status.textContent = '正在切换模型：重建容器 + 加载权重，约 15 秒';
   try {
-    const r = await fetch('/manager/switch', {
+    const r = await apiFetch('/manager/switch', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({target})
     });
@@ -1257,7 +1315,7 @@ async function doSwitch(target) {
     const t0 = Date.now();
     while (Date.now() - t0 < 900000) {
       await new Promise(res => setTimeout(res, 1500));
-      const st = await (await fetch('/manager/state', {cache: 'no-store'})).json();
+      const st = await (await apiFetch('/manager/state', {cache: 'no-store'})).json();
       renderSwitch(st);
       if (!st.busy) {
         if (st.error) throw new Error(st.error.split('\n').filter(Boolean).slice(-2).join(' '));
@@ -1321,7 +1379,7 @@ function applyParams(p) {
 
 async function loadPresets() {
   try {
-    const r = await fetch('/manager/presets', {cache: 'no-store'});
+    const r = await apiFetch('/manager/presets', {cache: 'no-store'});
     if (!r.ok) throw new Error('http ' + r.status);
     SAVED_PRESETS = (await r.json()).presets || [];
   } catch (e) {
@@ -1346,7 +1404,7 @@ $('presetSave').onclick = async () => {
     return;
   }
   try {
-    const r = await fetch('/manager/presets', {
+    const r = await apiFetch('/manager/presets', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({name, params: currentParams()})
     });
@@ -1382,7 +1440,7 @@ $('presetDel').onclick = async () => {
     return;
   }
   try {
-    const r = await fetch('/manager/presets/delete', {
+    const r = await apiFetch('/manager/presets/delete', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({name})
     });

@@ -15,6 +15,8 @@ import { WebSocketServer } from 'ws';
 
 const PORT = Number(process.env.PORT || 8090);
 const SD_BASE = process.env.SD_BASE || 'http://sd-server:1234';
+// 页面上的 API 调用统一走这里：网关再转发给 nginx（nginx 已经会路由 /api /manager /segment 和静态文件）
+const WEB_BASE = process.env.WEB_BASE || 'http://web:80';
 const PROGRESS_INTERVAL_MS = Number(process.env.PROGRESS_INTERVAL_MS || 400);
 
 let busy = false; // sd.cpp 一次只能跑一个任务
@@ -81,6 +83,29 @@ async function runGenerate(ws, msg) {
   }
 }
 
+// 允许通过 WS 访问的路径（静态文件 + 三个后端）
+const ALLOW_PATHS = [/^\/(api|manager|segment)\//, /^\/presets\.json$/, /^\/model\.json$/];
+
+async function proxyHttp(ws, msg) {
+  const id = msg.id;
+  const path = String(msg.path || '');
+  const method = String(msg.method || 'GET').toUpperCase();
+  if (!ALLOW_PATHS.some((re) => re.test(path))) {
+    send(ws, { type: 'http-result', id, status: 403, contentType: 'text/plain', body: 'path not allowed' });
+    return;
+  }
+  try {
+    const init = { method, headers: msg.headers || {} };
+    if (method !== 'GET' && method !== 'HEAD' && msg.body != null) init.body = msg.body;
+    const res = await fetch(WEB_BASE + path, init);
+    const contentType = res.headers.get('content-type') || 'text/plain; charset=utf-8';
+    const body = await res.text();
+    send(ws, { type: 'http-result', id, status: res.status, contentType, body });
+  } catch (e) {
+    send(ws, { type: 'http-result', id, status: 502, contentType: 'text/plain', body: String(e?.message || e) });
+  }
+}
+
 const server = http.createServer((req, res) => {
   if (req.url === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -105,6 +130,7 @@ wss.on('connection', (ws, req) => {
     try { msg = JSON.parse(buf.toString()); } catch { return; }
     console.log(`[ws] msg type=${msg.type} id=${msg.id || ''} mode=${msg.mode || ''} len=${buf.length}`);
     if (msg.type === 'generate') runGenerate(ws, msg);
+    else if (msg.type === 'http') proxyHttp(ws, msg);
     else if (msg.type === 'interrupt') interrupt();
   });
 
