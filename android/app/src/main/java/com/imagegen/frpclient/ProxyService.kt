@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,9 +17,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 
 /**
  * 前台服务：把打包进 jniLibs 的 frp_proxy_client 以子进程方式拉起。
@@ -60,24 +60,30 @@ class ProxyService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var process: Process? = null
-    private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+    private val timeFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_STOP -> {
-                stopClient()
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
-                return START_NOT_STICKY
+        return try {
+            when (intent?.action) {
+                ACTION_STOP -> {
+                    stopClient()
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                    START_NOT_STICKY
+                }
+                else -> {
+                    startForeground(NOTIFICATION_ID, buildNotification())
+                    startClient()
+                    START_STICKY
+                }
             }
-            else -> {
-                startForeground(NOTIFICATION_ID, buildNotification())
-                startClient()
-            }
+        } catch (t: Throwable) {
+            appendLog("[app] 服务异常：${t.javaClass.simpleName}: ${t.message}")
+            Log.e("FrpClient", "service crash", t)
+            START_NOT_STICKY
         }
-        return START_STICKY
     }
 
     private fun binaryFile(): File =
@@ -117,7 +123,7 @@ class ProxyService : Service() {
 
             scope.launch {
                 p.inputStream.bufferedReader().useLines { lines ->
-                    lines.forEach { line -> appendLog("${timeFormat.format(Date())} $line") }
+                    lines.forEach { line -> appendLog("${LocalTime.now().format(timeFormat)} $line") }
                 }
                 appendLog("[app] 客户端进程退出（code=${runCatching { p.waitFor() }.getOrDefault(-1)}）")
                 if (process === p) {
@@ -147,13 +153,16 @@ class ProxyService : Service() {
     }.getOrDefault(text)
 
     private fun stopClient() {
-        process?.let { p ->
-            appendLog("[app] 正在停止客户端…")
-            p.destroy()
-            if (!p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly()
-        }
+        val p = process ?: return
         process = null
         running.value = false
+        appendLog("[app] 正在停止客户端…")
+        p.destroy()
+        // 等待收尾放到 IO 线程，避免阻塞主线程（阻塞过久会 ANR/被系统杀）
+        scope.launch {
+            if (!p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly()
+            appendLog("[app] 客户端已停止")
+        }
     }
 
     private fun buildNotification(): Notification {
