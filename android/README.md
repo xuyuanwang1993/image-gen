@@ -78,6 +78,18 @@ adb shell run-as com.imagegen.frpclient cp /data/local/tmp/ca_root.crt files/
 
 （后续版本会加「导入证书」的选择器。）
 
+## 启动失败怎么排查
+
+App 不依赖 AppCompat/Material（纯平台控件），`onCreate` 全程包了 try/catch：
+
+- 如果启动阶段出错，会把**异常堆栈直接显示在屏幕上**（可长按选中复制），截图即可反馈；
+- 上次崩溃的堆栈也会写进 `filesDir/crash.log`，下次打开贴在「日志」区顶部；
+- 有 adb 的话：
+
+```bash
+adb logcat -d -s FrpClient:E AndroidRuntime:E
+```
+
 ## 已知限制
 
 - 只打包 `arm64-v8a`（需要 32 位机型就补 `armeabi-v7a` 的交叉编译）；

@@ -9,8 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
-import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,7 +42,7 @@ class ProxyService : Service() {
 
         fun start(ctx: Context) {
             val intent = Intent(ctx, ProxyService::class.java).setAction(ACTION_START)
-            ContextCompat.startForegroundService(ctx, intent)
+            ctx.startForegroundService(intent)
         }
 
         fun stop(ctx: Context) {
@@ -153,13 +151,14 @@ class ProxyService : Service() {
             Intent(this, ProxyService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val stopAction = Notification.Action.Builder(null, "停止", stopIntent).build()
+        return Notification.Builder(this, CHANNEL_ID)
             .setContentTitle("内网代理运行中")
             .setContentText("frp_proxy_client 正在后台保持连接")
             .setSmallIcon(R.drawable.ic_launcher)
             .setOngoing(true)
             .setContentIntent(contentIntent)
-            .addAction(0, "停止", stopIntent)
+            .addAction(stopAction)
             .build()
     }
 
