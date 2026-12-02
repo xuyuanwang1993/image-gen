@@ -100,6 +100,35 @@ else:
     print("  skip: pthread block not found")
 PY3
 
+echo "==> 打 P2P 开关补丁（per-listener enable_p2p 未被检查）"
+python3 - "$SRC/src/rpc/proxy/frp/frp_accessor.cpp" <<'PY4'
+import sys
+path = sys.argv[1]
+line = "    if (ch->is_closed() || ch->is_p2p_active()) return;\n"
+block = """
+    {
+        bool matched = false, allowed = false;
+        for (const auto& kv : listeners_) {
+            const auto& lst = kv.second;
+            if (!lst || lst->service_name != ch->service_name()) continue;
+            matched = true;
+            if (lst->enable_p2p) { allowed = true; break; }
+        }
+        if (matched && !allowed) {
+            FINFO("p2p disabled by listener config service={} conn={}",
+                  ch->service_name(), ch->connection_uuid());
+            return;
+        }
+    }
+"""
+text = open(path, encoding="utf-8").read()
+if line in text and "p2p disabled by listener config" not in text:
+    open(path, "w", encoding="utf-8").write(text.replace(line, line + block, 1))
+    print("  patched frp_accessor.cpp (per-listener p2p)")
+else:
+    print("  skip: already patched or anchor missing")
+PY4
+
 echo "==> CMake 配置（arm64-v8a / android-26）"
 cmake -S "$SRC" -B "$BUILD" -G Ninja \
     -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
