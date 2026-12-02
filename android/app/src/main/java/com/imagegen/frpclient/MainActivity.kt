@@ -89,6 +89,7 @@ class MainActivity : Activity() {
             }
         }
         showPreviousCrashIfAny()
+        refreshLocalIp()
     }
 
     // ------------------------------------------------------------ 绑定/收集
@@ -465,6 +466,16 @@ class MainActivity : Activity() {
         ProxyService.start(this)
     }
 
+    /** 显示当前 Wi-Fi/网络的 IPv4，方便别人用 局域网地址 访问本机端口 */
+    private fun refreshLocalIp() {
+        val info = NetInfo.current(this)
+        binding.tvLocalIp.text = when {
+            info == null -> "本机 IP：未连接到网络"
+            info.isWifi -> "Wi-Fi IP：${info.ip}"
+            else -> "当前网络 IP：${info.ip}（非 Wi-Fi）"
+        }
+    }
+
     private fun renderStatus(running: Boolean) {
         binding.tvStatus.text = if (running) "运行中" else "已停止"
         binding.tvStatus.setTextColor(getColor(if (running) R.color.status_ok else R.color.status_idle))
@@ -510,7 +521,10 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (::binding.isInitialized) renderStatus(ProxyService.running.value)
+        if (::binding.isInitialized) {
+            renderStatus(ProxyService.running.value)
+            refreshLocalIp()
+        }
     }
 
     override fun onDestroy() {

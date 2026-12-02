@@ -31,6 +31,10 @@ class MainActivityTest {
             val f = java.io.File(sslDir, name)
             assertTrue("证书未释放：$name", f.isFile && f.length() > 0)
         }
+        val localIp = activity.findViewById<TextView>(R.id.tvLocalIp)
+        assertNotNull("缺少本机 IP 行", localIp)
+        assertTrue("本机 IP 文案异常：${localIp?.text}", localIp!!.text.contains("IP"))
+
         val tlsState = activity.findViewById<TextView>(R.id.tvTlsState)
         assertTrue("TLS 状态异常：${tlsState?.text}", tlsState!!.text.contains("证书齐全"))
     }
