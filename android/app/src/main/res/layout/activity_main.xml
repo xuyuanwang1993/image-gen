@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 所有控件都显式写 layout_width / layout_height：
+     控件样式（style）里的 layout 属性不保证参与 LayoutParams 解析，缺了会 InflateException。 -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -60,6 +62,8 @@
 
         <TextView
             style="@style/SectionTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:text="配置（client.json）" />
 
         <EditText
@@ -88,6 +92,7 @@
                 android:id="@+id/btnFormat"
                 style="@style/ActionButton"
                 android:layout_width="0dp"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="格式化" />
 
@@ -95,6 +100,7 @@
                 android:id="@+id/btnReset"
                 style="@style/ActionButton"
                 android:layout_width="0dp"
+                android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:text="示例" />
@@ -103,6 +109,7 @@
                 android:id="@+id/btnSave"
                 style="@style/ActionButton"
                 android:layout_width="0dp"
+                android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:text="保存" />
@@ -110,6 +117,8 @@
 
         <TextView
             style="@style/SectionTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:text="本机监听入口（代理启动后可用）" />
 
         <TextView
@@ -132,6 +141,7 @@
             <TextView
                 style="@style/SectionTitle"
                 android:layout_width="0dp"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="0dp"
                 android:layout_weight="1"
                 android:text="日志" />

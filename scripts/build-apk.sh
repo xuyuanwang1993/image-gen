@@ -25,6 +25,9 @@ if [[ ! -f "$SO" ]]; then
   exit 1
 fi
 
+# 打包前自检布局：控件缺 layout_width/height 会在运行时 InflateException 闪退
+python3 "$ROOT/scripts/check-layouts.py" "$ROOT/android/app/src/main/res/layout"
+
 # 沙箱里 ~/.android 只读，AGP 没法自动生成 debug keystore；这里先生成一个
 KS="$ROOT/android/debug.keystore"
 if [[ ! -f "$KS" ]]; then
