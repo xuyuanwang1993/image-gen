@@ -1,0 +1,31 @@
+{
+  "threads": 8,
+  "public_server_host": "your-server.example.com",
+  "public_server_tcp_port": 15000,
+  "public_server_udp_port": 15000,
+  "traffic_secret": "change-me",
+  "nat_type": 2,
+  "local_ip": "127.0.0.1",
+  "data_channel_idle_timeout_seconds": 120,
+  "ssl": {
+    "certificate_path": "local.crt",
+    "private_key_path": "local.key",
+    "ca_certificate_path": "ca_root.crt",
+    "disable_ssl": true
+  },
+  "groups": [
+    {
+      "register_key": "change-me-key",
+      "services": [],
+      "listeners": [
+        {
+          "service_name": "web",
+          "service_type": 0,
+          "listen_host": "127.0.0.1",
+          "listen_port": 18080,
+          "enable_p2p": true
+        }
+      ]
+    }
+  ]
+}

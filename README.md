@@ -530,3 +530,20 @@ make down / make up
 单连接被限速时它已经用 8 线程了。
 
 **许可**：两套权重都是开放权重，但各有使用限制（尤其商用），见第 4 节表格，用的前请看模型卡。
+
+## 10. Android 内网代理客户端
+
+`android/` 下是本仓库自己开发的 Android App：把 `fundamental` 子模块里的 `frp_proxy_client`
+交叉编译成 arm64 原生程序包进 APK，在手机上管理 `client.json`、前台服务常驻、
+展示本机监听端口和日志。代理起来后用手机浏览器访问 `http://127.0.0.1:<listen_port>` 即可。
+
+```bash
+./scripts/setup-android-toolchain.sh   # 一次性：JDK17 + SDK + NDK + Gradle + Android-OpenSSL
+./scripts/build-native-android.sh      # 交叉编译 frp_proxy_client -> jniLibs/arm64-v8a/
+./scripts/build-apk.sh                 # 产出 android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+`fundamental/` 是只读子模块（`git submodule update --init`），构建时复制到 `.build-android/src`
+再打三处 Android 适配补丁（平台识别、`-mcpu=native`、`std::min` 类型），子模块本身保持干净。
+
+细节见 [android/README.md](android/README.md)。
