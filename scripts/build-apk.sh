@@ -25,6 +25,11 @@ if [[ ! -f "$SO" ]]; then
   exit 1
 fi
 
+# 打包证书：从 ~/frp-deploy/tmp 复制到 assets/ssl（gitignore）。失败不阻塞构建
+if ! "$ROOT/scripts/stage-certs.sh"; then
+  echo "警告：证书未打包，App 内 TLS 将回退明文" >&2
+fi
+
 # 打包前自检布局：控件缺 layout_width/height 会在运行时 InflateException 闪退
 python3 "$ROOT/scripts/check-layouts.py" "$ROOT/android/app/src/main/res/layout"
 

@@ -96,6 +96,7 @@ class ProxyService : Service() {
             return
         }
 
+        ConfigStore.ensureBundledCerts(this)
         val cfg = ConfigStore.file(this)
         val cfgText = ConfigStore.read(this)
         ConfigStore.validate(cfgText).onFailure {

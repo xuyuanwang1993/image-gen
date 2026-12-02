@@ -72,31 +72,25 @@ App 只做 **accessor**（不提供 provider 服务），界面按 `client.json`
 
 代理启动后，用手机浏览器访问 `http://127.0.0.1:<listen_port>` 即可。
 
-### 证书（启用 SSL 时）
+### TLS 证书（已默认打包）
 
-示例配置里 `ssl.disable_ssl=true`，方便先跑通。如果服务器启用了 SSL，需要把
-`local.crt` / `local.key` / `ca_root.crt` 放进 App 私有目录，并把 `disable_ssl` 改成 `false`：
+构建时 `scripts/stage-certs.sh` 会把 `~/frp-deploy/tmp` 里的三份证书复制到
+`android/app/src/main/assets/ssl/`（可用 `FRP_CERT_DIR` 指定目录），随 APK 一起打包。
+首次启动时释放到 App 私有目录 `filesDir/ssl/`，**不会覆盖**你后来导入的文件。
 
-```bash
-adb push local.crt local.key ca_root.crt /data/local/tmp/
-adb shell run-as com.imagegen.frpclient cp /data/local/tmp/local.crt files/
-adb shell run-as com.imagegen.frpclient cp /data/local/tmp/local.key files/
-adb shell run-as com.imagegen.frpclient cp /data/local/tmp/ca_root.crt files/
-```
+- `local.crt` / `local.key` / `ca_root.crt` 齐全 → `disable_ssl: false`，走 TLS；
+- 任意一份缺失 → 自动按 `disable_ssl: true` 启动，状态栏提示「证书不完整，已回退明文」；
+- 三份证书都在界面上可以重新导入替换。
 
-（后续版本会加「导入证书」的选择器。）
+> 私钥 `local.key` **不提交进 git**（`assets/ssl/` 已 gitignore），只在构建时从本地目录打包。
+> 如果仓库是公开的，请务必保持这样，别把私钥提交上去。
 
-## 启动失败怎么排查
+### host 填 IP 能用吗？
 
-App 不依赖 AppCompat/Material（纯平台控件），`onCreate` 全程包了 try/catch：
-
-- 如果启动阶段出错，会把**异常堆栈直接显示在屏幕上**（可长按选中复制），截图即可反馈；
-- 上次崩溃的堆栈也会写进 `filesDir/crash.log`，下次打开贴在「日志」区顶部；
-- 有 adb 的话：
-
-```bash
-adb logcat -d -s FrpClient:E AndroidRuntime:E
-```
+能。客户端 TLS 只做 `verify_peer`（校验证书链），**没有做主机名校验**，
+所以 host 填 `1.2.3.4`、`fongwell.local` 或任意 IP 都能握手成功，只要服务端证书
+由 `ca_root.crt` 签发且未过期（当前证书有效期到 2035-10-22）。
+SNI 会带上你填的 host，但服务端不靠它匹配。
 
 ## 测试
 

@@ -74,6 +74,7 @@ class MainActivity : Activity() {
         setContentView(binding.root)
         askNotificationPermission()
 
+        ConfigStore.ensureBundledCerts(this)
         model = runCatching { FrpClientConfig.fromJson(ConfigStore.read(this)) }
             .getOrElse { FrpClientConfig() }
         if (model.listeners.isEmpty()) model.listeners.add(ListenerRule())

@@ -24,5 +24,14 @@ class MainActivityTest {
         val status = activity.findViewById<TextView>(R.id.tvStatus)
         assertNotNull("主界面没有 inflate 出来（可能崩溃页）", status)
         assertTrue("状态文字异常：${status?.text}", status!!.text.contains("停") || status.text.contains("运行"))
+
+        // 内置证书应被释放到 filesDir/ssl
+        val sslDir = java.io.File(activity.filesDir, "ssl")
+        for (name in listOf("local.crt", "local.key", "ca_root.crt")) {
+            val f = java.io.File(sslDir, name)
+            assertTrue("证书未释放：$name", f.isFile && f.length() > 0)
+        }
+        val tlsState = activity.findViewById<TextView>(R.id.tvTlsState)
+        assertTrue("TLS 状态异常：${tlsState?.text}", tlsState!!.text.contains("证书齐全"))
     }
 }

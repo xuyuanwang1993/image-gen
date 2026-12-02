@@ -15,7 +15,7 @@
     "certificate_path": "local.crt",
     "private_key_path": "local.key",
     "ca_certificate_path": "ca_root.crt",
-    "disable_ssl": true
+    "disable_ssl": false
   },
   "groups": [
     {

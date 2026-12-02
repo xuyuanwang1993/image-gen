@@ -26,6 +26,22 @@ object ConfigStore {
     fun example(ctx: Context): String =
         ctx.assets.open(EXAMPLE_ASSET).bufferedReader().use { it.readText() }
 
+    /** 首次运行把 APK 内置的 ssl/ 证书释放到 filesDir/ssl（已存在则不覆盖） */
+    fun ensureBundledCerts(ctx: Context) {
+        val dir = sslDir(ctx)
+        val names = runCatching { ctx.assets.list(SSL_DIR)?.toList().orEmpty() }
+            .getOrDefault(emptyList())
+        for (name in names) {
+            val target = File(dir, name)
+            if (target.isFile && target.length() > 0) continue
+            runCatching {
+                ctx.assets.open("$SSL_DIR/$name").use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+        }
+    }
+
     /** 启动前的最低限度检查（详细校验在界面保存时做） */
     fun validate(text: String): Result<Unit> = runCatching {
         val json = JSONObject(text)

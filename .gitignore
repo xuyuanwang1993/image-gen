@@ -37,3 +37,6 @@ android/debug.keystore
 
 # Robolectric 测试缓存
 android/.robolectric-home/
+
+# 证书（构建时打包，私钥不入库）
+android/app/src/main/assets/ssl/
