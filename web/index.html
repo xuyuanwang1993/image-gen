@@ -532,6 +532,58 @@ function stopPolling() {
   bar.style.display = 'none'; barFill.style.width = '0';
 }
 
+/* ===== WebSocket 长连接 =====
+ * 走 FRP 时短连接（生成 + 每秒轮询进度）容易被中断，这里把请求、进度、结果都放在一条
+ * 长连接上；网关内部再用 HTTP 调 sd.cpp。WS 不可用时自动回退到原来的 HTTP 路径。 */
+let WS = null, WS_READY = false, WS_SEQ = 0, WS_RETRY = 0;
+const WS_PENDING = new Map();   // id -> {resolve, reject, onProgress}
+
+function wsConnect() {
+  try {
+    const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+    WS = new WebSocket(proto + location.host + '/ws');
+  } catch (e) { return; }
+
+  WS.onopen = () => { WS_READY = true; WS_RETRY = 0; console.info('[ws] connected'); };
+  WS.onclose = () => {
+    WS_READY = false;
+    for (const [, p] of WS_PENDING) p.reject(new Error('连接已断开'));
+    WS_PENDING.clear();
+    const delay = Math.min(15000, 1000 * Math.pow(2, Math.min(WS_RETRY++, 4)));
+    setTimeout(wsConnect, delay);          // 断线自动重连（退避）
+  };
+  WS.onerror = () => {};
+  WS.onmessage = (ev) => {
+    let m;
+    try { m = JSON.parse(ev.data); } catch (e) { return; }
+    const p = WS_PENDING.get(m.id);
+    if (m.type === 'progress') { if (p) p.onProgress && p.onProgress(m); return; }
+    if (m.type === 'accepted') return;      // 只是确认收到，不能清 pending
+    if (!p) return;
+    WS_PENDING.delete(m.id);
+    if (m.type === 'result') p.resolve(m);
+    else if (m.type === 'error') p.reject(new Error(m.message || '服务返回错误'));
+  };
+}
+wsConnect();
+
+/** 通过 WS 发起一次生成；失败由调用方回退 HTTP */
+function wsGenerate(mode, payload, onProgress) {
+  return new Promise((resolve, reject) => {
+    if (!WS_READY || !WS || WS.readyState !== WebSocket.OPEN) return reject(new Error('ws not open'));
+    const id = String(++WS_SEQ);
+    const timer = setTimeout(() => {
+      if (WS_PENDING.delete(id)) reject(new Error('等待结果超时'));
+    }, 30 * 60 * 1000);
+    WS_PENDING.set(id, {
+      onProgress,
+      resolve: (v) => { clearTimeout(timer); resolve(v); },
+      reject: (e) => { clearTimeout(timer); reject(e); },
+    });
+    WS.send(JSON.stringify({ type: 'generate', id, mode, payload }));
+  });
+}
+
 /* ===== 文生图 / 图生图 ===== */
 let MODE = 'txt2img';
 let INIT = null;          // {b64, width, height, name}
@@ -1080,13 +1132,32 @@ go.onclick = async () => {
 
   go.disabled = true;
   const t0 = Date.now();
-  startPolling(t0);
+  const useWs = WS_READY && WS && WS.readyState === WebSocket.OPEN;
+  if (!useWs) startPolling(t0);      // WS 模式下进度从 socket 推过来，不再轮询
   try {
-    const res = await fetch(img2img ? '/api/sdapi/v1/img2img' : '/api/sdapi/v1/txt2img', {
-      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || data.message || ('HTTP ' + res.status));
+    let data = null;
+    if (useWs) {
+      try {
+        data = await wsGenerate(img2img ? 'img2img' : 'txt2img', body, (m) => {
+          const pct = Math.max(0, Math.min(1, m.progress || 0)) * 100;
+          bar.style.display = 'block';
+          barFill.style.width = pct.toFixed(0) + '%';
+          status.className = 'status';
+          status.textContent = `生成中… ${pct.toFixed(0)}%（已用 ${((Date.now() - t0) / 1000).toFixed(1)}s）`;
+        });
+      } catch (e) {
+        console.warn('[ws] 生成失败，回退 HTTP：', e.message);
+        data = null;
+      }
+    }
+    if (!data) {
+      startPolling(t0);
+      const res = await fetch(img2img ? '/api/sdapi/v1/img2img' : '/api/sdapi/v1/txt2img', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
+      });
+      data = await res.json();
+      if (!res.ok) throw new Error(data.error || data.message || ('HTTP ' + res.status));
+    }
     if (!data.images || !data.images.length) throw new Error('服务未返回图片');
 
     let info = {};

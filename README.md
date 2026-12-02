@@ -531,6 +531,17 @@ make down / make up
 
 **许可**：两套权重都是开放权重，但各有使用限制（尤其商用），见第 4 节表格，用的前请看模型卡。
 
+## 9.5 生图走 WebSocket 长连接（经 FRP 时更稳）
+
+浏览器 → nginx `/ws` → **ws-gateway**（Node + ws）→ 容器内 HTTP 调 sd.cpp。
+一次生成只占一条已经建立的 socket：请求、进度、结果都走它，不再每秒发 `/progress` 短请求。
+短连接抖动时（典型是手机经 FRP 访问）长连接明显更稳定。
+
+- 服务：`docker/ws-gateway/`，compose 里是 `ws-gateway`，只走内网，不单独暴露端口；
+- nginx：`location = /ws`，带 `Upgrade`/`Connection` 头和 1 小时读超时；
+- 前端：`wsGenerate()`，断线自动重连（退避）；WS 不可用时**自动回退**到原来的 HTTP 路径；
+- 协议：`generate` / `accepted` / `progress` / `result` / `error` / `interrupt`。
+
 ## 10. Android 内网代理客户端
 
 `android/` 下是本仓库自己开发的 Android App：把 `fundamental` 子模块里的 `frp_proxy_client`

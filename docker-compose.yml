@@ -135,6 +135,26 @@ services:
         max-file: "3"
 
   # ---------------------------------------------------------------------------
+  # 3.6) WebSocket 网关：走 FRP 时用一条长连接承载「生成 + 进度 + 结果」，
+  #      内部再用 HTTP 调 sd.cpp。只走 compose 内网，由 nginx 反代 /ws
+  # ---------------------------------------------------------------------------
+  ws-gateway:
+    build:
+      context: ./docker/ws-gateway
+    image: ${WS_GATEWAY_IMAGE:-image-gen-ws-gateway:local}
+    container_name: sd-ws-gateway
+    restart: unless-stopped
+    environment:
+      - SD_BASE=http://sd-server:1234
+      - PORT=8090
+      - TZ=${TZ:-Asia/Shanghai}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ---------------------------------------------------------------------------
   # 4) 网页界面：生图页 + 流程图页，并把四个后端反代到同源
   # ---------------------------------------------------------------------------
   web:
