@@ -92,6 +92,12 @@ else
   fi
   ok "分割镜像就绪"
 
+  if ! docker image inspect "${WS_GATEWAY_IMAGE:-image-gen-ws-gateway:local}" >/dev/null 2>&1; then
+    echo "  构建 WebSocket 网关镜像（Node + ws，首次约 30 秒）"
+    docker compose build ws-gateway
+  fi
+  ok "WS 网关镜像就绪"
+
   if ! docker image inspect "${DIAGRAM_IMAGE:-image-gen-diagram:local}" >/dev/null 2>&1; then
     echo "  构建流程图镜像（Mermaid + Graphviz，首次约 2~4 分钟）"
     docker compose build diagram
