@@ -40,8 +40,8 @@ data class FrpClientConfig(
 ) {
     /** CA 证书是否已就位（客户端证书/私钥不填，空路径会被客户端跳过） */
     fun sslFilesReady(filesDir: File): Boolean {
-        val dir = File(filesDir, "ssl")
-        return ssl.caName.isNotBlank() && File(dir, ssl.caName).isFile
+        val name = ssl.caName.substringAfterLast('/')
+        return name.isNotBlank() && File(File(filesDir, "ssl"), name).isFile
     }
 
     /** 实际生效的 disable_ssl：开了 TLS 但证书不全时回退 true */
@@ -140,7 +140,9 @@ data class FrpClientConfig(
                 cfg.logLevel = json.optInt("log_level", 2)
 
                 json.optJSONObject("ssl")?.let { s ->
-                    cfg.ssl.caName = s.optString("ca_certificate_path", cfg.ssl.caName)
+                    // JSON 里存的是相对路径 ssl/xxx，模型里只保留文件名
+                    val ca = s.optString("ca_certificate_path", cfg.ssl.caName).substringAfterLast('/')
+                    if (ca.isNotBlank()) cfg.ssl.caName = ca
                     cfg.ssl.enableTls = !s.optBoolean("disable_ssl", true)
                 }
 

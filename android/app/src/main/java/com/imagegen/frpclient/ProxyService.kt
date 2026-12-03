@@ -104,7 +104,14 @@ class ProxyService : Service() {
 
         ConfigStore.ensureBundledCerts(this)
         val cfg = ConfigStore.file(this)
-        val cfgText = normalizeCertPath(ConfigStore.read(this))
+        var cfgText = normalizeCertPath(ConfigStore.read(this))
+        // 工作目录缺 CA 时从出厂备份恢复
+        runCatching {
+            val ca = org.json.JSONObject(cfgText).optJSONObject("ssl")
+                ?.optString("ca_certificate_path").orEmpty()
+            ConfigStore.ensureWorkingCa(this, ca)
+        }
+        cfgText = normalizeCertPath(cfgText)
         ConfigStore.validate(cfgText).onFailure {
             appendLog("[app] 配置无效：${it.message}")
             running.value = false

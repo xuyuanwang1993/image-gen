@@ -80,7 +80,8 @@ App 只做 **accessor**（不提供 provider 服务），界面按 `client.json`
 
 - 构建时 `scripts/stage-certs.sh` 把 `~/frp-deploy/tmp/ca_root.crt` 复制到
   `android/app/src/main/assets/ssl/`（`FRP_CERT_DIR` 可改源目录），随 APK 打包；
-- 首次启动释放到 `filesDir/ssl/`，不覆盖你后来导入的文件；
+- 首次启动释放到两处：工作目录 `filesDir/ssl/` 和**出厂备份** `filesDir/ssl-default/`；
+- 工作目录里的证书被删/改坏时，启用 TLS 或启动代理会自动从备份恢复（用户导入的文件优先，不会被覆盖）；
 - 界面上「TLS 证书」只有一行「CA 根证书」，可以重新导入替换；
 - `client.json` 里 `certificate_path` / `private_key_path` 写空字符串，客户端会跳过；
 - `ca_certificate_path` 必须带 `ssl/` 前缀（客户端工作目录是 `filesDir`，文件在 `filesDir/ssl/`）——

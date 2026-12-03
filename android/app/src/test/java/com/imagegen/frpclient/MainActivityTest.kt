@@ -35,7 +35,13 @@ class MainActivityTest {
         assertNotNull("缺少本机 IP 行", localIp)
         assertTrue("本机 IP 文案异常：${localIp?.text}", localIp!!.text.contains("IP"))
 
+        val caState = activity.findViewById<TextView>(R.id.tvCaState)
+        assertNotNull("缺少 CA 状态行", caState)
+        assertTrue("CA 状态异常：${caState?.text}", caState!!.text.contains("ca_root.crt"))
+        assertTrue("CA 路径不该带目录：${caState.text}", !caState.text.contains("ssl/"))
+        assertTrue("缺少出厂备份证书", java.io.File(activity.filesDir, "ssl-default/ca_root.crt").isFile)
+
         val tlsState = activity.findViewById<TextView>(R.id.tvTlsState)
-        assertTrue("TLS 状态异常：${tlsState?.text}", tlsState!!.text.contains("证书齐全"))
+        assertTrue("TLS 状态异常：${tlsState?.text}", tlsState!!.text.contains("CA 就绪"))
     }
 }

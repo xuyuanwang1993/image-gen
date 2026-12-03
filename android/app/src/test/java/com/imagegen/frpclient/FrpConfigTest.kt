@@ -35,4 +35,16 @@ class FrpConfigTest {
         cfg.listeners += ListenerRule(serviceName = "web", listenPort = "18080")
         assertEquals(true, cfg.effectiveDisableSsl(File("/nonexistent")))
     }
+
+    @Test
+    fun json_ca_path_roundtrip() {
+        val cfg = FrpClientConfig(host = "1.2.3.4", secret = "s", registerKey = "k")
+        cfg.listeners += ListenerRule(serviceName = "web", listenPort = "18080")
+        val json = cfg.toJson(File("/nonexistent"))
+        assertEquals("ssl/ca_root.crt", json.getJSONObject("ssl").getString("ca_certificate_path"))
+
+        // 读回来必须只保留文件名，否则会去 ssl/ssl/ 下找，表现为「证书缺失」
+        val reloaded = FrpClientConfig.fromJson(json.toString())
+        assertEquals("ca_root.crt", reloaded.ssl.caName)
+    }
 }

@@ -238,18 +238,24 @@ class MainActivity : Activity() {
     // ------------------------------------------------------------ TLS
 
     private fun refreshTlsState() {
-        val dir = ConfigStore.sslDir(this)
-        fun stateOf(name: String, label: String): String {
-            if (name.isBlank()) return "$label：未选择"
-            val f = File(dir, name)
-            return if (f.isFile) "$label：$name（${f.length() / 1024} KB）" else "$label：$name（缺失）"
+        if (model.ssl.enableTls) {
+            // 工作目录缺证书时从出厂备份恢复；用户导入的优先，不会被覆盖
+            ConfigStore.ensureBundledCerts(this)
+            ConfigStore.ensureWorkingCa(this, model.ssl.caName)
         }
-        binding.tvCaState.text = stateOf(model.ssl.caName, "CA 根证书")
+        val dir = ConfigStore.sslDir(this)
+        val bare = model.ssl.caName.substringAfterLast('/')
+        val f = File(dir, bare)
+        binding.tvCaState.text = when {
+            bare.isBlank() -> "CA 根证书：未选择"
+            f.isFile -> "CA 根证书：$bare（${f.length() / 1024} KB）"
+            else -> "CA 根证书：$bare（缺失，可从出厂备份恢复）"
+        }
 
         binding.tvTlsState.text = when {
             !model.ssl.enableTls -> "TLS：已关闭，明文连接"
-            model.sslFilesReady(filesDir) -> "TLS：已启用，证书齐全"
-            else -> "TLS：证书不完整，启动时会回退明文"
+            f.isFile -> "TLS：已启用，CA 就绪"
+            else -> "TLS：证书缺失，启动时会回退明文"
         }
     }
 
