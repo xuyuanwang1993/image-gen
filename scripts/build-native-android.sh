@@ -7,7 +7,7 @@
 #   * .android-toolchain/sdk/ndk/<ver>        （scripts/setup-android-toolchain.sh 会准备）
 #   * .android-toolchain/openssl-android-arm64（同上）
 #
-# 说明：fundamental 是只读子模块，这里复制一份到 .build-android/src 再打两处 Android 适配补丁：
+# 说明：fundamental 是只读子模块，这里复制一份到 .build-android/src 再打 4 处 Android 适配补丁：
 #   1) cmake/config-target.cmake 不认 CMAKE_SYSTEM_NAME=Android → 按 Linux 处理（Android 也是 Linux 内核）
 #   2) Release 优化里的 -mcpu=native 在交叉编译下不可用 → 交叉编译时跳过
 set -euo pipefail
@@ -99,35 +99,6 @@ if m and 'Android' not in text[m.start():m.start() + 60]:
 else:
     print("  skip: pthread block not found")
 PY3
-
-echo "==> 打 P2P 开关补丁（per-listener enable_p2p 未被检查）"
-python3 - "$SRC/src/rpc/proxy/frp/frp_accessor.cpp" <<'PY4'
-import sys
-path = sys.argv[1]
-line = "    if (ch->is_closed() || ch->is_p2p_active()) return;\n"
-block = """
-    {
-        bool matched = false, allowed = false;
-        for (const auto& kv : listeners_) {
-            const auto& lst = kv.second;
-            if (!lst || lst->service_name != ch->service_name()) continue;
-            matched = true;
-            if (lst->enable_p2p) { allowed = true; break; }
-        }
-        if (matched && !allowed) {
-            FINFO("p2p disabled by listener config service={} conn={}",
-                  ch->service_name(), ch->connection_uuid());
-            return;
-        }
-    }
-"""
-text = open(path, encoding="utf-8").read()
-if line in text and "p2p disabled by listener config" not in text:
-    open(path, "w", encoding="utf-8").write(text.replace(line, line + block, 1))
-    print("  patched frp_accessor.cpp (per-listener p2p)")
-else:
-    print("  skip: already patched or anchor missing")
-PY4
 
 echo "==> CMake 配置（arm64-v8a / android-26）"
 cmake -S "$SRC" -B "$BUILD" -G Ninja \

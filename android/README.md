@@ -57,7 +57,6 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 | Release 优化里的 `-mcpu=native` 在交叉编译时跳过 | NDK clang 交叉编译到 arm64 时不可用 |
 | `frp_client.cpp` 的 `std::min(long long, int64_t)` 显式指定类型 | libc++ 下 `duration::rep` 与 `int64_t` 类型不一致，编译失败 |
 | Android 没有 `-lpthread`（pthread 在 libc 里），链接项按平台去掉 | 否则链接失败 |
-| `frp_accessor.cpp` 的 `maybe_start_p2p()` 增加本端 `enable_p2p` 判断 | 上游只检查全局 UDP 端口，单条规则关掉 P2P 仍会打洞 |
 
 ## 使用
 
