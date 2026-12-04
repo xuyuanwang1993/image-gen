@@ -67,6 +67,11 @@ else
 fi
 ok "PROJECT_DIR=$ROOT"
 
+# Compose 项目名：v1(docker-compose) 不认顶层 name:，用环境变量保证 v1/v2 一致
+if ! grep -q '^COMPOSE_PROJECT_NAME=' .env; then
+  printf 'COMPOSE_PROJECT_NAME=image-gen\n' >> .env
+fi
+
 # web/ 是只读挂载进 nginx 的：文件必须全局可读，否则页面/静态 JSON 会 403
 chmod -R a+rX web config 2>/dev/null || true
 

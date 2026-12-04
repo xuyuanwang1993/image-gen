@@ -1,5 +1,3 @@
-name: image-gen
-
 # 「SDXL 生图 + 流程图」服务
 #   docker compose up -d
 #   网页界面（生图 / 流程图）: http://<HOST>:<WEB_PORT>   (默认 18080)
